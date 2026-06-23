@@ -1,53 +1,163 @@
-# BÀI 3: ĐỌC HIỂU CODE & CẬP NHẬT ĐẶC TẢ HỆ THỐNG
+# BÀI 3: Đọc hiểu & Dò lỗi qua Prompt (Code Tracing & AI Verification)
 
-## Prompt đề xuất cho Antigravity
+## Phân tích lý do thất bại của prompt thô
 
-**Vai trò (Role):**
-Bạn là một System Analyst có kinh nghiệm phân tích mã nguồn Java Spring Boot và xây dựng tài liệu SRS.
+Prompt **"Code này có chạy được không?"** thất bại vì quá ngắn gọn và không xác định rõ mục tiêu kiểm tra. AI thường sẽ ưu tiên đánh giá các lỗi dễ nhận thấy như lỗi cú pháp hoặc lỗi biên dịch. Khi không được yêu cầu phân tích các trường hợp biên (edge cases), AI có thể kết luận rằng chương trình "chạy được" vì đoạn mã hoàn toàn hợp lệ về mặt cú pháp Java.
 
-**Mục tiêu (Goal):**
-Phân tích đoạn mã CartService đã được index trong hệ thống, xác định các lỗ hổng logic nghiệp vụ và đề xuất các Business Rules cần bổ sung cho tài liệu SRS.
+Ngoài ra, prompt này không cung cấp vai trò chuyên môn, không nêu bối cảnh kiểm thử và không yêu cầu AI tìm lỗi logic nghiệp vụ. Vì vậy AI dễ bỏ qua các trường hợp nguy hiểm như:
 
-**Ngữ cảnh (Context):**
-Đây là chức năng thêm sản phẩm vào giỏ hàng của hệ thống thương mại điện tử. Hệ thống quản lý sản phẩm, giỏ hàng và tồn kho (Inventory).
+* `numbers == null` → gây `NullPointerException`.
+* `numbers.isEmpty()` → phép chia cho 0 khi tính trung bình.
+* Danh sách đầu vào không hợp lệ làm chương trình sập khi chạy thực tế.
 
-**Yêu cầu thực hiện:**
+Đây là ví dụ điển hình cho thấy một prompt thiếu ngữ cảnh và ràng buộc sẽ làm giảm khả năng phát hiện lỗi của AI.
 
-1. Phân tích luồng xử lý của phương thức `addToCart()`.
-2. Chỉ ra các lỗ hổng logic hoặc trường hợp dữ liệu bất thường có thể xảy ra.
-3. Đặc biệt kiểm tra:
+## Prompt tối ưu mới
 
-   * Quantity nhỏ hơn hoặc bằng 0.
-   * Quantity âm.
-   * Quantity vượt quá số lượng tồn kho hiện có.
-   * Tổng số lượng sản phẩm trong giỏ vượt quá tồn kho sau khi cộng dồn.
-4. Giải thích hậu quả của từng lỗ hổng đối với hệ thống.
-5. Xuất danh sách Business Rules theo chuẩn SRS để Dev thực hiện bản vá.
+```text
+Role:
+Hãy đóng vai một Chuyên gia Kiểm thử phần mềm (QA/Tester) nhiều kinh nghiệm trong các dự án Java Enterprise.
 
-**Định dạng kết quả:**
+Goal:
+Phân tích đoạn mã Java dưới đây, xác định tất cả lỗi logic, lỗi xử lý dữ liệu đầu vào và các trường hợp biên có thể làm chương trình sập.
 
-### 1. Logic Issues
+Context:
+Đây là hàm tính giá trị trung bình của danh sách số nguyên. Hệ thống yêu cầu hàm phải hoạt động an toàn với mọi đầu vào và không được phát sinh lỗi ngoài ý muốn khi triển khai thực tế.
 
-* Mô tả lỗi.
-* Nguyên nhân.
-* Tác động.
+Constraint:
+- Phải chỉ rõ các rủi ro có thể xảy ra.
+- Phải phân tích trường hợp numbers == null.
+- Phải phân tích trường hợp numbers.isEmpty().
+- Sau khi phân tích, hãy sửa lại mã nguồn Java theo hướng phòng thủ (Defensive Programming).
+- Nếu dữ liệu đầu vào không hợp lệ, hãy ném IllegalArgumentException với thông báo rõ ràng.
+- Sinh thêm JUnit 5 test case để kiểm thử các trường hợp biên.
 
-### 2. Business Rules (SRS)
+Format:
+Trả lời theo thứ tự:
+1. Danh sách lỗi phát hiện được.
+2. Mã nguồn Java đã sửa.
+3. Mã nguồn JUnit 5 test case.
 
-BR-01: Số lượng sản phẩm thêm vào giỏ phải lớn hơn 0.
+public class AverageCalculator {
 
-BR-02: Hệ thống không cho phép nhập số lượng âm.
+    public static double calculateAverage(List<Integer> numbers) {
 
-BR-03: Số lượng yêu cầu thêm không được vượt quá tồn kho hiện có.
+        int sum = 0;
 
-BR-04: Khi sản phẩm đã tồn tại trong giỏ, tổng số lượng sau khi cộng dồn không được vượt quá tồn kho.
+        for (int num : numbers) {
 
-BR-05: Nếu không đủ tồn kho, hệ thống phải từ chối yêu cầu và hiển thị thông báo phù hợp.
+            sum += num;
 
-BR-06: Chỉ cho phép thêm sản phẩm còn tồn tại và đang hoạt động trong hệ thống.
+        }
 
-### 3. Recommended Fix
+        return (double) sum / numbers.size();
 
-Đề xuất các bước kiểm tra dữ liệu và tồn kho cần bổ sung trong phương thức `addToCart()`.
+    }
 
-Prompt trên yêu cầu AI thực hiện đồng thời hai nhiệm vụ: **phát hiện lỗ hổng logic trong code** và **sinh ra Business Rules chuẩn SRS** để làm căn cứ sửa lỗi cho đội phát triển.
+}
+```
+
+## Mã nguồn Java đã sửa
+
+```java
+import java.util.List;
+
+public class AverageCalculator {
+
+    public static double calculateAverage(List<Integer> numbers) {
+
+        if (numbers == null) {
+            throw new IllegalArgumentException(
+                    "Numbers list must not be null");
+        }
+
+        if (numbers.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Numbers list must not be empty");
+        }
+
+        int sum = 0;
+
+        for (int num : numbers) {
+            sum += num;
+        }
+
+        return (double) sum / numbers.size();
+    }
+}
+```
+
+## JUnit 5 Test Case
+
+```java
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class AverageCalculatorTest {
+
+    @Test
+    void shouldCalculateAverageSuccessfully() {
+
+        double result =
+                AverageCalculator.calculateAverage(
+                        Arrays.asList(10, 20, 30));
+
+        assertEquals(20.0, result);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenListIsNull() {
+
+        IllegalArgumentException exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> AverageCalculator.calculateAverage(null)
+                );
+
+        assertEquals(
+                "Numbers list must not be null",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void shouldThrowExceptionWhenListIsEmpty() {
+
+        IllegalArgumentException exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> AverageCalculator.calculateAverage(
+                                Collections.emptyList())
+                );
+
+        assertEquals(
+                "Numbers list must not be empty",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void shouldCalculateAverageForSingleElement() {
+
+        double result =
+                AverageCalculator.calculateAverage(
+                        Collections.singletonList(100));
+
+        assertEquals(100.0, result);
+    }
+
+    @Test
+    void shouldCalculateAverageForNegativeNumbers() {
+
+        double result =
+                AverageCalculator.calculateAverage(
+                        Arrays.asList(-10, -20, -30));
+
+        assertEquals(-20.0, result);
+    }
+}
+```
